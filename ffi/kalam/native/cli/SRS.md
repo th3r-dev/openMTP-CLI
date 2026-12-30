@@ -1,4 +1,4 @@
-# SRS: openmtp-cli
+# SRS: omtp
 
 ## 1. Purpose
 Can OpenMTP's MTP library (go-mtpx, used by the Kalam kernel) drive a command-line tool on macOS,

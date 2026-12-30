@@ -51,7 +51,7 @@ var errUsage = errors.New("usage")
 func usage() string {
 	var b strings.Builder
 
-	b.WriteString("openmtp-cli [--storage N] <command>\n\nPaths on the phone start at the storage root, for example /DCIM.\n\n")
+	b.WriteString("omtp [--storage N] <command>\n\nPaths on the phone start at the storage root, for example /DCIM.\n\n")
 
 	for _, c := range commands {
 		fmt.Fprintf(&b, "  %s\n", c.usage)
@@ -62,7 +62,7 @@ func usage() string {
 
 func parse(argv []string) (command, options, []string, error) {
 	opts := options{}
-	global := flag.NewFlagSet("openmtp-cli", flag.ContinueOnError)
+	global := flag.NewFlagSet("omtp", flag.ContinueOnError)
 	global.SetOutput(ioutil.Discard)
 	global.IntVar(&opts.storage, "storage", 1, "")
 
@@ -121,7 +121,7 @@ func run(argv []string, open func() (phone, error), out, log io.Writer) int {
 
 	p, err := open()
 	if err != nil {
-		fmt.Fprintf(log, "cannot open the phone: %v\nUnlock it and choose File transfer. Only one program can use the phone at a time: quit OpenMTP, and on macOS run `killall ptpcamerad` if Apple's camera service holds it.\n", err)
+		fmt.Fprintf(log, "cannot open the phone: %v\nUnlock it and choose File transfer. Only one program can use the phone at a time: quit OpenMTP. On macOS, if Apple's ptpcamerad holds it, see the README.\n", err)
 
 		return 1
 	}

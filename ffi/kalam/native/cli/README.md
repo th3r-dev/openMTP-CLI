@@ -1,29 +1,37 @@
-# openmtp-cli
+# omtp
 
 Manage Android files over MTP from the terminal, using the same library as OpenMTP (go-mtpx). macOS only, local build.
 
 ```sh
 brew install libusb pkgconf
 cd ffi/kalam/native
-go build -o ~/.local/bin/openmtp-cli ./cli
+go build -o ~/.local/bin/omtp ./cli
 ```
 
 On the phone: unlock it and choose **File transfer**. Quit OpenMTP first, because only one program can use the phone at a time. USB debugging is not needed.
 
-If the phone still cannot be opened, macOS's camera service `ptpcamerad` is probably holding it. Run `killall ptpcamerad` and retry right away; macOS starts it again by itself. Android emulators cannot be used, because they have no USB MTP.
+If the phone still cannot be opened, macOS's camera service `ptpcamerad` is probably holding it. Stopping it is not enough, because macOS starts it again at once and it takes the phone back. Restart it and pause the new copy:
 
 ```sh
-openmtp-cli info
-openmtp-cli storages
-openmtp-cli ls /DCIM
-openmtp-cli ls -r /Download
-openmtp-cli pull /DCIM/Camera ~/Downloads
-openmtp-cli push report.pdf /Download
-openmtp-cli mkdir /Download/work
-openmtp-cli rename /Download/report.pdf final.pdf
-openmtp-cli rm /Download/final.pdf
-openmtp-cli rm -r /Download/work
-openmtp-cli --storage 2 ls
+pkill -9 -x ptpcamerad; until P=$(pgrep -x ptpcamerad); do sleep 0.05; done; kill -STOP $P
+omtp info
+kill -CONT $P
+```
+
+Run the last line when you are done. The first `omtp` call may print `OpenSession failed ...; attempting reset` and then work. Android emulators cannot be used, because they have no USB MTP.
+
+```sh
+omtp info
+omtp storages
+omtp ls /DCIM
+omtp ls -r /Download
+omtp pull /DCIM/Camera ~/Downloads
+omtp push report.pdf /Download
+omtp mkdir /Download/work
+omtp rename /Download/report.pdf final.pdf
+omtp rm /Download/final.pdf
+omtp rm -r /Download/work
+omtp --storage 2 ls
 ```
 
 Paths on the phone start at the storage root (`/DCIM`, not `/sdcard/DCIM`) and ignore case.

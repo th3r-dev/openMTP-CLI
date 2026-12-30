@@ -1,4 +1,4 @@
-# Flow: openmtp-cli
+# Flow: omtp
 
 ```mermaid
 flowchart TD
@@ -56,8 +56,9 @@ See "Where values come from" in [SRS.md](SRS.md).
 |---|---|---|
 | C1, C2 | pass | pass: usage, exit 2 |
 | C3 | pass | pass: phone held by ptpcamerad, hint, exit 1 |
-| C4 to C17 | pass | not run: `ptpcamerad` holds the phone |
+| C5 `info`, `storages`; C6 missing path | pass | pass on a realme RMX3867 over MTP |
+| C7 to C17 (anything that writes) | pass | not run on a real phone |
 
 The contract in `contract_test.go` (parts of C5 to C9, C11 and C14 to C16) also passes over adb on an Android emulator.
 Right after boot `/sdcard` can refuse writes, so the adb test waits until a probe file goes through.
-It has not been run on tinydroid (the Windows laptop was offline) or over MTP. Levels and setup: [TESTING.md](TESTING.md).
+It has not been run on tinydroid (the Windows laptop was offline). Over MTP only reading has run; screenshots are in PR #2. Levels and setup: [TESTING.md](TESTING.md).

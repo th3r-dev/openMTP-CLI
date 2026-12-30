@@ -210,7 +210,7 @@ func write(t *testing.T, p string) string {
 
 func TestUsageC1C2(t *testing.T) {
 	for _, argv := range [][]string{{}, {"nope"}, {"mkdir"}, {"pull", "/a"}, {"ls", "/a", "/b"}, {"info", "-r"}} {
-		expect(t, newFake(), 2, "openmtp-cli", argv...)
+		expect(t, newFake(), 2, "omtp", argv...)
 	}
 }
 

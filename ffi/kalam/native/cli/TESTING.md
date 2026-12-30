@@ -1,4 +1,4 @@
-# Testing openmtp-cli
+# Testing omtp
 
 One contract (`contract_test.go`) runs the same commands against every phone, so the fake stays honest.
 
