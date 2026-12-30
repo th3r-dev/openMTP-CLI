@@ -17,6 +17,6 @@ class Omtp < Formula
   end
 
   test do
-    assert_match "omtp [--storage N]", shell_output("#{bin}/omtp 2>&1", 2)
+    assert_match "omtp [--storage N] <command>", shell_output("#{bin}/omtp -h")
   end
 end

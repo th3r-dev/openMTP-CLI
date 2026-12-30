@@ -43,6 +43,10 @@ var errNotFound = errors.New("not found")
 type mtpPhone struct{ dev *mtp.Device }
 
 func openPhone() (phone, error) {
+	return connect(openMTP, pauseCameraService)
+}
+
+func openMTP() (phone, error) {
 	dev, err := mtpx.Initialize(mtpx.Init{})
 	if err != nil {
 		return nil, err

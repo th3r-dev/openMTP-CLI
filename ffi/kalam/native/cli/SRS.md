@@ -25,6 +25,8 @@ so Android files can be managed without the GUI and without USB debugging?
 - FR-6 shall delete files, need `-r` for folders, and never delete the storage root.
 - FR-7 shall exit non-zero with a readable message on any failure.
 - FR-8 adding one more command shall need one new row in the command table.
+- FR-9 shall work without manual steps when macOS's `ptpcamerad` holds the phone, and resume it afterwards.
+- FR-10 shall show a banner and coloured help for `omtp` and `-h`, plain when piped or with `NO_COLOR`.
 
 ## 5. Non-functional
 No new Go dependency. No change to the Kalam build or the Electron app.

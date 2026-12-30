@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/ioutil"
+	"log"
 	"os"
 	"strings"
 )
@@ -28,6 +29,7 @@ type session struct {
 type command struct {
 	name     string
 	usage    string
+	about    string
 	min, max int
 	flags    string
 	run      func(*session) error
@@ -35,30 +37,22 @@ type command struct {
 
 const unlimited = -1
 
-var commands = []command{
-	{"info", "info", 0, 0, "", runInfo},
-	{"storages", "storages", 0, 0, "", runStorages},
-	{"ls", "ls [-r] [phone-path]", 0, 1, "r", runList},
-	{"pull", "pull [-f] <phone-path>... <mac-folder>", 2, unlimited, "f", runPull},
-	{"push", "push [-f] <mac-path>... <phone-folder>", 2, unlimited, "f", runPush},
-	{"mkdir", "mkdir <phone-path>", 1, 1, "", runMkdir},
-	{"rename", "rename <phone-path> <new-name>", 2, 2, "", runRename},
-	{"rm", "rm [-r] <phone-path>...", 1, unlimited, "r", runRemove},
+var commands []command
+
+func init() {
+	commands = []command{
+		{"info", "info", "Show the connected phone", 0, 0, "", runInfo},
+		{"storages", "storages", "Show free space on each storage", 0, 0, "", runStorages},
+		{"ls", "ls [-r] [phone-path]", "List a folder on the phone", 0, 1, "r", runList},
+		{"pull", "pull [-f] <phone-path>... <mac-folder>", "Copy to the Mac", 2, unlimited, "f", runPull},
+		{"push", "push [-f] <mac-path>... <phone-folder>", "Copy to the phone", 2, unlimited, "f", runPush},
+		{"mkdir", "mkdir <phone-path>", "Make a folder", 1, 1, "", runMkdir},
+		{"rename", "rename <phone-path> <new-name>", "Rename in place", 2, 2, "", runRename},
+		{"rm", "rm [-r] <phone-path>...", "Delete for good", 1, unlimited, "r", runRemove},
+	}
 }
 
 var errUsage = errors.New("usage")
-
-func usage() string {
-	var b strings.Builder
-
-	b.WriteString("omtp [--storage N] <command>\n\nPaths on the phone start at the storage root, for example /DCIM.\n\n")
-
-	for _, c := range commands {
-		fmt.Fprintf(&b, "  %s\n", c.usage)
-	}
-
-	return b.String()
-}
 
 func parse(argv []string) (command, options, []string, error) {
 	opts := options{}
@@ -66,8 +60,16 @@ func parse(argv []string) (command, options, []string, error) {
 	global.SetOutput(ioutil.Discard)
 	global.IntVar(&opts.storage, "storage", 1, "")
 
-	if err := global.Parse(argv); err != nil || global.NArg() == 0 {
+	if err := global.Parse(argv); err != nil {
+		if err == flag.ErrHelp {
+			return command{}, opts, nil, err
+		}
+
 		return command{}, opts, nil, errUsage
+	}
+
+	if global.NArg() == 0 || global.Arg(0) == "help" {
+		return command{}, opts, nil, flag.ErrHelp
 	}
 
 	for _, c := range commands {
@@ -91,6 +93,10 @@ func parse(argv []string) (command, options, []string, error) {
 
 		for rest := global.Args()[1:]; ; rest = set.Args()[1:] {
 			if err := set.Parse(rest); err != nil {
+				if err == flag.ErrHelp {
+					return c, opts, nil, err
+				}
+
 				return c, opts, nil, errUsage
 			}
 
@@ -111,32 +117,38 @@ func parse(argv []string) (command, options, []string, error) {
 	return command{}, opts, nil, errUsage
 }
 
-func run(argv []string, open func() (phone, error), out, log io.Writer) int {
+func run(argv []string, open opener, out, errs io.Writer) int {
 	c, opts, args, err := parse(argv)
+	if err == flag.ErrHelp {
+		help(out, colors(out))
+
+		return 0
+	}
+
 	if err != nil {
-		fmt.Fprint(log, usage())
+		misuse(errs, c)
 
 		return 2
 	}
 
 	p, err := open()
 	if err != nil {
-		fmt.Fprintf(log, "cannot open the phone: %v\nUnlock it and choose File transfer. Only one program can use the phone at a time: quit OpenMTP. On macOS, if Apple's ptpcamerad holds it, see the README.\n", err)
+		fmt.Fprintf(errs, "omtp: cannot open the phone: %v\nPlug it in, unlock it and choose File transfer. Quit OpenMTP if it is open.\n", err)
 
 		return 1
 	}
 	defer p.Close()
 
-	s := &session{phone: p, opts: opts, args: args, out: out, log: log}
+	s := &session{phone: p, opts: opts, args: args, out: out, log: errs}
 
 	if err := s.selectStorage(); err != nil {
-		fmt.Fprintln(log, err)
+		fmt.Fprintln(errs, err)
 
 		return 1
 	}
 
 	if err := c.run(s); err != nil {
-		fmt.Fprintf(log, "%s: %v\n", c.name, err)
+		fmt.Fprintf(errs, "%s: %v\n", c.name, err)
 
 		return 1
 	}
@@ -160,5 +172,6 @@ func (s *session) selectStorage() error {
 }
 
 func main() {
+	log.SetOutput(ioutil.Discard)
 	os.Exit(run(os.Args[1:], openPhone, os.Stdout, os.Stderr))
 }

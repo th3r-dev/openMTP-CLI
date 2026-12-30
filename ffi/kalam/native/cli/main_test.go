@@ -213,8 +213,8 @@ func write(t *testing.T, p string) string {
 }
 
 func TestUsageC1C2(t *testing.T) {
-	for _, argv := range [][]string{{}, {"nope"}, {"mkdir"}, {"pull", "/a"}, {"ls", "/a", "/b"}, {"info", "-r"}} {
-		expect(t, newFake(), 2, "omtp", argv...)
+	for _, argv := range [][]string{{"nope"}, {"mkdir"}, {"pull", "/a"}, {"ls", "/a", "/b"}, {"info", "-r"}, {"--bad"}} {
+		expect(t, newFake(), 2, "omtp -h", argv...)
 	}
 }
 
@@ -222,7 +222,7 @@ func TestOpenAndStorageC3C4C5(t *testing.T) {
 	var out bytes.Buffer
 
 	code := run([]string{"ls"}, func() (phone, error) { return nil, errors.New("busy") }, &out, &out)
-	if code != 1 || !strings.Contains(out.String(), "quit OpenMTP") {
+	if code != 1 || !strings.Contains(out.String(), "Quit OpenMTP") {
 		t.Fatal(code, out.String())
 	}
 
@@ -410,4 +410,80 @@ func TestPullKeepsOldFileC19(t *testing.T) {
 
 	f.add("/Twins/photo.jpg", false)
 	expect(t, f, 1, "both named", "pull", "/Twins", dir)
+}
+
+func TestHelpC20(t *testing.T) {
+	for _, argv := range [][]string{{}, {"-h"}, {"--help"}, {"help"}, {"rm", "-h"}, {"--storage", "2", "ls", "--help"}} {
+		code, out := runFake(newFake(), argv...)
+		if code != 0 || !strings.Contains(out, banner) || strings.Contains(out, "\033[") {
+			t.Fatal(argv, code, out)
+		}
+
+		for _, c := range commands {
+			if !strings.Contains(out, c.usage) || !strings.Contains(out, c.about) {
+				t.Fatal("help is missing", c.name)
+			}
+		}
+
+		for _, line := range strings.Split(out, "\n") {
+			if len(line) > 80 {
+				t.Fatal("wider than 80 columns:", line)
+			}
+		}
+	}
+
+	var colored bytes.Buffer
+
+	help(&colored, ansi)
+
+	if !strings.Contains(colored.String(), ansi.warn+"Warning:") {
+		t.Fatal(colored.String())
+	}
+}
+
+func TestConnectC21(t *testing.T) {
+	cases := []struct {
+		name                     string
+		failures                 int
+		message                  string
+		service                  bool
+		freed, released, onClose int
+		opens                    bool
+	}{
+		{"free at once", 0, "", true, 0, 0, 0, true},
+		{"held by the camera service", 1, "busy", true, 1, 0, 1, true},
+		{"no phone plugged in", 9, "no MTP devices found", true, 0, 0, 0, false},
+		{"no camera service", 9, "busy", false, 1, 0, 0, false},
+		{"still busy", 9, "busy", true, connectTries, connectTries, 0, false},
+	}
+
+	for _, c := range cases {
+		opened, freed, released := 0, 0, 0
+		open := func() (phone, error) {
+			opened++
+			if opened <= c.failures {
+				return nil, errors.New(c.message)
+			}
+
+			return newFake(), nil
+		}
+		free := func() (func(), bool) {
+			freed++
+
+			return func() { released++ }, c.service
+		}
+
+		p, err := connect(open, free)
+		if (err == nil) != c.opens || freed != c.freed || released != c.released {
+			t.Fatal(c.name, err, freed, released)
+		}
+
+		if err == nil {
+			p.Close()
+
+			if released != c.onClose {
+				t.Fatal(c.name, "released", released)
+			}
+		}
+	}
 }
