@@ -3,7 +3,6 @@ class Omtp < Formula
   homepage "https://github.com/th3r-dev/openMTP-CLI"
   url "https://github.com/th3r-dev/openMTP-CLI/archive/refs/tags/omtp-v0.1.0.tar.gz"
   sha256 "7faa183e636961172b69a9611e6834eceda63bdbb9c0436e0914f68111da290e"
-  version "0.1.0"
   license "MIT"
 
   depends_on "go" => :build
