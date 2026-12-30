@@ -3,18 +3,27 @@
 ```mermaid
 flowchart TD
   A[arguments] --> B{command in table?}
-  B -- no --> U[usage, exit 2]
+  B -- help --> W[banner and help, exit 0]
+  B -- no --> U[one-line usage, exit 2]
   B -- yes --> C{flags and argument count valid?}
   C -- no --> U
   C -- yes --> D{phone opens?}
-  D -- no --> E[hint: unlock, File transfer, free it from OpenMTP or ptpcamerad. exit 1]
+  D -- no, a phone is plugged in --> Y[restart and pause ptpcamerad] --> Z{opens now?}
+  Z -- yes --> F
+  Z -- no, after 3 tries --> E
+  D -- no phone --> E[hint: unlock, File transfer, quit OpenMTP. exit 1]
   D -- yes --> F{storage number exists?}
   F -- no --> X[message, exit 1]
   F -- yes --> G{command}
   G -- info / storages / ls --> H[print]
   G -- pull / push --> I{sources valid, no duplicate names,\ntarget free or -f,\nno file over folder?}
   I -- no --> X
-  I -- yes --> J[transfer, print each file]
+  I -- yes, push --> J[transfer, print each file]
+  I -- yes, pull --> R{every phone name is a plain name?}
+  R -- no --> X
+  R -- yes --> S[download to a temp file] --> T{size matches?}
+  T -- no --> X
+  T -- yes --> V[rename into place]
   G -- mkdir --> K[create with parents]
   G -- rename --> L{not root, plain name, name free?}
   L -- no --> X
@@ -32,7 +41,7 @@ See "Where values come from" in [SRS.md](SRS.md).
 ## Cases
 | # | Input | Expected |
 |---|---|---|
-| C1 | unknown command, or none | usage, exit 2 |
+| C1 | unknown command or option | one-line usage, exit 2 |
 | C2 | missing argument | usage, exit 2 |
 | C3 | phone cannot open | hint, exit 1 |
 | C4 | `--storage 9` | message, exit 1 |
@@ -49,6 +58,10 @@ See "Where values come from" in [SRS.md](SRS.md).
 | C15 | `rm` file, folder without `-r`, with `-r` | ok / refused / ok |
 | C16 | `rm /`, `rm /a/..`, one good and one missing path | refused, nothing deleted |
 | C17 | delete or rename that silently does nothing | error, exit 1 |
+| C18 | `pull` of a folder holding a name like `../x` or `a/b` | refused, nothing written |
+| C19 | `pull -f` that ends short, or two names differing only in case | old file kept, error |
+| C20 | `omtp`, `-h`, `--help`, `help`, `rm -h` | banner and help, exit 0, no colour codes when piped |
+| C21 | phone held by ptpcamerad, no phone, still busy | paused and opened / left alone / resumed |
 
 ## Results
 

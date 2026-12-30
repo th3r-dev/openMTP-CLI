@@ -22,15 +22,9 @@ go build -o ~/.local/bin/omtp ./cli
 
 On the phone: unlock it and choose **File transfer**. Quit OpenMTP first, because only one program can use the phone at a time. USB debugging is not needed.
 
-If the phone still cannot be opened, macOS's camera service `ptpcamerad` is probably holding it. Stopping it is not enough, because macOS starts it again at once and it takes the phone back. Restart it and pause the new copy:
+No setup is needed. If macOS's camera service `ptpcamerad` is holding the phone, `omtp` restarts it, pauses it while the command runs, and resumes it when it exits, even if `omtp` is killed. Image Capture and Photos cannot see devices during that time. Android emulators cannot be used, because they have no USB MTP.
 
-```sh
-pkill -9 -x ptpcamerad; until P=$(pgrep -x ptpcamerad); do sleep 0.05; done; kill -STOP $P
-omtp info
-kill -CONT $P
-```
-
-Run the last line when you are done. The first `omtp` call may print `OpenSession failed ...; attempting reset` and then work. Android emulators cannot be used, because they have no USB MTP.
+Run `omtp` or `omtp -h` for the help screen. Colour is off when the output is not a terminal or when `NO_COLOR` is set.
 
 ```sh
 omtp info

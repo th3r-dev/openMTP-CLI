@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"io/ioutil"
 	"os"
 	"os/exec"
@@ -130,16 +131,26 @@ func (a *adbPhone) Push(_ uint32, sources []string, dest string, progress func(s
 	return int64(len(sources)), nil
 }
 
-func (a *adbPhone) Pull(_ uint32, sources []string, dest string, progress func(string)) (int64, error) {
-	for _, source := range sources {
-		if _, err := a.adb("pull", a.full(source), dest); err != nil {
-			return 0, err
-		}
+func (a *adbPhone) Fetch(id uint32, out io.Writer) error {
+	dir, err := ioutil.TempDir("", "omtp")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
 
-		progress(source)
+	local := filepath.Join(dir, "file")
+	if _, err := a.adb("pull", a.full(a.paths[id]), local); err != nil {
+		return err
 	}
 
-	return int64(len(sources)), nil
+	data, err := ioutil.ReadFile(local)
+	if err != nil {
+		return err
+	}
+
+	_, err = out.Write(data)
+
+	return err
 }
 
 func (a *adbPhone) Close() {}
