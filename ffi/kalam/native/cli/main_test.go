@@ -15,13 +15,14 @@ import (
 type fake struct {
 	files   map[string]bool
 	ids     map[string]uint32
+	data    map[uint32][]byte
 	next    uint32
 	ignores bool
 	sent    []string
 }
 
 func newFake(paths ...string) *fake {
-	f := &fake{files: map[string]bool{}, ids: map[string]uint32{}}
+	f := &fake{files: map[string]bool{}, ids: map[string]uint32{}, data: map[uint32][]byte{}}
 	f.add("/", true)
 
 	for _, p := range paths {
@@ -143,6 +144,13 @@ func (f *fake) Push(_ uint32, sources []string, dest string, progress func(strin
 		f.sent = append(f.sent, s)
 		target := path.Join(dest, filepath.Base(s))
 		f.add(target, false)
+
+		data, err := ioutil.ReadFile(s)
+		if err != nil {
+			return 0, err
+		}
+
+		f.data[f.ids[target]] = data
 		progress(target)
 	}
 
@@ -154,7 +162,7 @@ func (f *fake) Pull(_ uint32, sources []string, dest string, _ func(string)) (in
 		f.sent = append(f.sent, s)
 
 		if k, _ := f.lookup(s); !f.files[k] {
-			if err := ioutil.WriteFile(filepath.Join(dest, path.Base(s)), []byte("new"), 0o644); err != nil {
+			if err := ioutil.WriteFile(filepath.Join(dest, path.Base(s)), f.data[f.ids[k]], 0o644); err != nil {
 				return 0, err
 			}
 		}
@@ -163,7 +171,7 @@ func (f *fake) Pull(_ uint32, sources []string, dest string, _ func(string)) (in
 	return int64(len(sources)), nil
 }
 
-func exec(f *fake, argv ...string) (int, string) {
+func runFake(f *fake, argv ...string) (int, string) {
 	var out bytes.Buffer
 
 	code := run(argv, func() (phone, error) { return f, nil }, &out, &out)
@@ -174,7 +182,7 @@ func exec(f *fake, argv ...string) (int, string) {
 func expect(t *testing.T, f *fake, want int, text string, argv ...string) {
 	t.Helper()
 
-	code, out := exec(f, argv...)
+	code, out := runFake(f, argv...)
 	if code != want || !strings.Contains(out, text) {
 		t.Fatalf("%v: exit %d, want %d with %q, got %q", argv, code, want, text, out)
 	}
@@ -226,7 +234,7 @@ func TestListC6(t *testing.T) {
 	expect(t, f, 0, "/DCIM/sub/b.jpg", "ls", "/DCIM", "-r")
 	expect(t, f, 1, "not on the phone", "ls", "/sdcard")
 
-	if _, out := exec(f, "ls", "/empty"); out != "" {
+	if _, out := runFake(f, "ls", "/empty"); out != "" {
 		t.Fatal(out)
 	}
 }

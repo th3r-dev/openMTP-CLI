@@ -40,4 +40,4 @@ Paths on the phone start at the storage root (`/DCIM`, not `/sdcard/DCIM`) and i
 - The library skips a file it cannot read the details of, without an error. Check the count after a large `pull`.
 - `.DS_Store` files are not copied.
 
-Test with `go test ./cli`. Design: [SRS.md](SRS.md), [flow.md](flow.md).
+Test with `go test ./cli`; see [TESTING.md](TESTING.md). Design: [SRS.md](SRS.md), [flow.md](flow.md).
