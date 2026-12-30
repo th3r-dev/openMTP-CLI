@@ -1,9 +1,21 @@
 # omtp
 
-Manage Android files over MTP from the terminal, using the same library as OpenMTP (go-mtpx). macOS only, local build.
+Manage Android files over MTP from the terminal, using the same library as OpenMTP (go-mtpx). macOS only.
+
+## Install with Homebrew
 
 ```sh
-brew install libusb pkgconf
+brew tap th3r-dev/omtp https://github.com/th3r-dev/openMTP-CLI
+brew trust --formula th3r-dev/omtp/omtp
+brew install th3r-dev/omtp/omtp
+```
+
+The formula is `Formula/omtp.rb` in this repository. Homebrew builds `omtp` from the source of the release.
+
+## Build by hand
+
+```sh
+brew install go libusb pkgconf
 cd ffi/kalam/native
 go build -o ~/.local/bin/omtp ./cli
 ```
