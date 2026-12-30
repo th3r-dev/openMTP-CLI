@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"time"
 
 	"github.com/ganeshrvel/go-mtpfs/mtp"
@@ -33,7 +34,7 @@ type phone interface {
 	Delete(id uint32) error
 	Rename(sid uint32, path, name string) error
 	Push(sid uint32, sources []string, dest string, progress func(string)) (int64, error)
-	Pull(sid uint32, sources []string, dest string, progress func(string)) (int64, error)
+	Fetch(id uint32, out io.Writer) error
 	Close()
 }
 
@@ -42,6 +43,10 @@ var errNotFound = errors.New("not found")
 type mtpPhone struct{ dev *mtp.Device }
 
 func openPhone() (phone, error) {
+	return connect(openMTP, pauseCameraService)
+}
+
+func openMTP() (phone, error) {
 	dev, err := mtpx.Initialize(mtpx.Init{})
 	if err != nil {
 		return nil, err
@@ -152,10 +157,6 @@ func (p mtpPhone) Push(sid uint32, sources []string, dest string, progress func(
 	return files, err
 }
 
-func (p mtpPhone) Pull(sid uint32, sources []string, dest string, progress func(string)) (int64, error) {
-	var files int64
-
-	_, _, err := mtpx.DownloadFiles(p.dev, sid, sources, dest, false, nil, tracker(progress, &files))
-
-	return files, err
+func (p mtpPhone) Fetch(id uint32, out io.Writer) error {
+	return p.dev.GetObject(id, out, func(int64) error { return nil })
 }

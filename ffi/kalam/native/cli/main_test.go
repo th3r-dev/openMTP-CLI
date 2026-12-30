@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"io"
 	"io/ioutil"
 	"os"
 	"path"
@@ -18,11 +19,13 @@ type fake struct {
 	data    map[uint32][]byte
 	next    uint32
 	ignores bool
+	short   bool
+	alias   map[uint32]string
 	sent    []string
 }
 
 func newFake(paths ...string) *fake {
-	f := &fake{files: map[string]bool{}, ids: map[string]uint32{}, data: map[uint32][]byte{}}
+	f := &fake{files: map[string]bool{}, ids: map[string]uint32{}, data: map[uint32][]byte{}, alias: map[uint32]string{}}
 	f.add("/", true)
 
 	for _, p := range paths {
@@ -70,7 +73,7 @@ func (f *fake) Stat(_ uint32, p string) (*entry, error) {
 		return nil, errNotFound
 	}
 
-	return &entry{id: f.ids[k], name: path.Base(k), path: k, isDir: f.files[k]}, nil
+	return &entry{id: f.ids[k], name: path.Base(k), path: k, size: int64(len(f.data[f.ids[k]])), isDir: f.files[k]}, nil
 }
 
 func (f *fake) List(sid uint32, p string, recursive bool) ([]entry, error) {
@@ -89,6 +92,10 @@ func (f *fake) List(sid uint32, p string, recursive bool) ([]entry, error) {
 
 	for _, k := range keys {
 		e, _ := f.Stat(sid, k)
+		if name, ok := f.alias[e.id]; ok {
+			e.name = name
+		}
+
 		result = append(result, *e)
 	}
 
@@ -157,18 +164,15 @@ func (f *fake) Push(_ uint32, sources []string, dest string, progress func(strin
 	return int64(len(sources)), nil
 }
 
-func (f *fake) Pull(_ uint32, sources []string, dest string, _ func(string)) (int64, error) {
-	for _, s := range sources {
-		f.sent = append(f.sent, s)
-
-		if k, _ := f.lookup(s); !f.files[k] {
-			if err := ioutil.WriteFile(filepath.Join(dest, path.Base(s)), f.data[f.ids[k]], 0o644); err != nil {
-				return 0, err
-			}
-		}
+func (f *fake) Fetch(id uint32, out io.Writer) error {
+	data := f.data[id]
+	if f.short {
+		data = data[:len(data)/2]
 	}
 
-	return int64(len(sources)), nil
+	_, err := out.Write(data)
+
+	return err
 }
 
 func runFake(f *fake, argv ...string) (int, string) {
@@ -209,8 +213,8 @@ func write(t *testing.T, p string) string {
 }
 
 func TestUsageC1C2(t *testing.T) {
-	for _, argv := range [][]string{{}, {"nope"}, {"mkdir"}, {"pull", "/a"}, {"ls", "/a", "/b"}, {"info", "-r"}} {
-		expect(t, newFake(), 2, "omtp", argv...)
+	for _, argv := range [][]string{{"nope"}, {"mkdir"}, {"pull", "/a"}, {"ls", "/a", "/b"}, {"info", "-r"}, {"--bad"}} {
+		expect(t, newFake(), 2, "omtp -h", argv...)
 	}
 }
 
@@ -218,7 +222,7 @@ func TestOpenAndStorageC3C4C5(t *testing.T) {
 	var out bytes.Buffer
 
 	code := run([]string{"ls"}, func() (phone, error) { return nil, errors.New("busy") }, &out, &out)
-	if code != 1 || !strings.Contains(out.String(), "quit OpenMTP") {
+	if code != 1 || !strings.Contains(out.String(), "Quit OpenMTP") {
 		t.Fatal(code, out.String())
 	}
 
@@ -359,4 +363,127 @@ func TestSilentFailureC17(t *testing.T) {
 	f.ignores = true
 	expect(t, f, 1, "did not delete", "rm", "/a.txt")
 	expect(t, f, 1, "did not rename", "rename", "/a.txt", "b.txt")
+}
+
+func TestPullUnsafeNameC18(t *testing.T) {
+	for _, name := range []string{"../../DCIM../.zshrc", "..", ".", "", "a/b"} {
+		dir := t.TempDir()
+		dest := filepath.Join(dir, "dl")
+		victim := write(t, filepath.Join(dir, ".zshrc"))
+
+		if err := os.Mkdir(dest, 0o755); err != nil {
+			t.Fatal(err)
+		}
+
+		f := newFake("/DCIM/Camera/a.jpg", "/DCIM/Camera/sub/evil")
+		f.alias[f.ids["/DCIM/Camera/sub/evil"]] = name
+		f.data[f.ids["/DCIM/Camera/sub/evil"]] = []byte("owned")
+
+		expect(t, f, 1, "unsafe file name", "pull", "-f", "/DCIM/Camera", dest)
+
+		if got, err := ioutil.ReadFile(victim); err != nil || string(got) != "x" {
+			t.Fatalf("%q overwrote a file outside the folder: %q %v", name, got, err)
+		}
+
+		if left, _ := ioutil.ReadDir(dest); len(left) != 0 {
+			t.Fatal("something was copied", left)
+		}
+	}
+}
+
+func TestPullKeepsOldFileC19(t *testing.T) {
+	dir := t.TempDir()
+	old := write(t, filepath.Join(dir, "a.bin"))
+
+	f := newFake("/a.bin", "/Twins/Photo.jpg")
+	f.data[f.ids["/a.bin"]] = []byte("0123456789")
+	f.short = true
+	expect(t, f, 1, "got 5 of 10 bytes", "pull", "-f", "/a.bin", dir)
+
+	if got, _ := ioutil.ReadFile(old); string(got) != "x" {
+		t.Fatalf("a short download replaced the file: %q", got)
+	}
+
+	if left, _ := ioutil.ReadDir(dir); len(left) != 1 {
+		t.Fatal("temp file left behind", left)
+	}
+
+	f.add("/Twins/photo.jpg", false)
+	expect(t, f, 1, "both named", "pull", "/Twins", dir)
+}
+
+func TestHelpC20(t *testing.T) {
+	for _, argv := range [][]string{{}, {"-h"}, {"--help"}, {"help"}, {"rm", "-h"}, {"--storage", "2", "ls", "--help"}} {
+		code, out := runFake(newFake(), argv...)
+		if code != 0 || !strings.Contains(out, banner) || strings.Contains(out, "\033[") {
+			t.Fatal(argv, code, out)
+		}
+
+		for _, c := range commands {
+			if !strings.Contains(out, c.usage) || !strings.Contains(out, c.about) {
+				t.Fatal("help is missing", c.name)
+			}
+		}
+
+		for _, line := range strings.Split(out, "\n") {
+			if len(line) > 80 {
+				t.Fatal("wider than 80 columns:", line)
+			}
+		}
+	}
+
+	var colored bytes.Buffer
+
+	help(&colored, ansi)
+
+	if !strings.Contains(colored.String(), ansi.warn+"Warning:") {
+		t.Fatal(colored.String())
+	}
+}
+
+func TestConnectC21(t *testing.T) {
+	cases := []struct {
+		name                     string
+		failures                 int
+		message                  string
+		service                  bool
+		freed, released, onClose int
+		opens                    bool
+	}{
+		{"free at once", 0, "", true, 0, 0, 0, true},
+		{"held by the camera service", 1, "busy", true, 1, 0, 1, true},
+		{"no phone plugged in", 9, "no MTP devices found", true, 0, 0, 0, false},
+		{"no camera service", 9, "busy", false, 1, 0, 0, false},
+		{"still busy", 9, "busy", true, connectTries, connectTries, 0, false},
+	}
+
+	for _, c := range cases {
+		opened, freed, released := 0, 0, 0
+		open := func() (phone, error) {
+			opened++
+			if opened <= c.failures {
+				return nil, errors.New(c.message)
+			}
+
+			return newFake(), nil
+		}
+		free := func() (func(), bool) {
+			freed++
+
+			return func() { released++ }, c.service
+		}
+
+		p, err := connect(open, free)
+		if (err == nil) != c.opens || freed != c.freed || released != c.released {
+			t.Fatal(c.name, err, freed, released)
+		}
+
+		if err == nil {
+			p.Close()
+
+			if released != c.onClose {
+				t.Fatal(c.name, "released", released)
+			}
+		}
+	}
 }
