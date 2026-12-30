@@ -1,0 +1,64 @@
+# Flow: omtp
+
+```mermaid
+flowchart TD
+  A[arguments] --> B{command in table?}
+  B -- no --> U[usage, exit 2]
+  B -- yes --> C{flags and argument count valid?}
+  C -- no --> U
+  C -- yes --> D{phone opens?}
+  D -- no --> E[hint: unlock, File transfer, free it from OpenMTP or ptpcamerad. exit 1]
+  D -- yes --> F{storage number exists?}
+  F -- no --> X[message, exit 1]
+  F -- yes --> G{command}
+  G -- info / storages / ls --> H[print]
+  G -- pull / push --> I{sources valid, no duplicate names,\ntarget free or -f,\nno file over folder?}
+  I -- no --> X
+  I -- yes --> J[transfer, print each file]
+  G -- mkdir --> K[create with parents]
+  G -- rename --> L{not root, plain name, name free?}
+  L -- no --> X
+  L -- yes --> M[rename] --> N{new path exists?}
+  N -- no --> X
+  G -- rm --> O{every path exists, not root,\nfolders have -r?}
+  O -- no --> X
+  O -- yes --> P[delete] --> Q{gone?}
+  Q -- no --> X
+```
+
+## Data
+See "Where values come from" in [SRS.md](SRS.md).
+
+## Cases
+| # | Input | Expected |
+|---|---|---|
+| C1 | unknown command, or none | usage, exit 2 |
+| C2 | missing argument | usage, exit 2 |
+| C3 | phone cannot open | hint, exit 1 |
+| C4 | `--storage 9` | message, exit 1 |
+| C5 | `info`, `storages` | model and storage list |
+| C6 | `ls`, `ls -r`, `ls` of a missing path, of an empty folder | listing / error / nothing |
+| C7 | `push` relative paths, one and many | files on phone |
+| C8 | `push` onto an existing name, then with `-f`, a second time | refused, then replaced |
+| C9 | `push -f` file over a folder, at top level or nested | refused, folder intact |
+| C10 | `push` missing file, symlink, two same names, `.DS_Store` | refused, nothing sent |
+| C11 | `pull` to a folder, onto an existing file, then `-f` | copied / refused / replaced |
+| C12 | `pull` of `/`, a missing path, to a missing folder | refused |
+| C13 | `mkdir` nested, twice | created, no error |
+| C14 | `rename` ok, taken name, name with `/`, root, case only | only the first and last work |
+| C15 | `rm` file, folder without `-r`, with `-r` | ok / refused / ok |
+| C16 | `rm /`, `rm /a/..`, one good and one missing path | refused, nothing deleted |
+| C17 | delete or rename that silently does nothing | error, exit 1 |
+
+## Results
+
+| Cases | Fake phone (`go test ./cli`) | Real app |
+|---|---|---|
+| C1, C2 | pass | pass: usage, exit 2 |
+| C3 | pass | pass: phone held by ptpcamerad, hint, exit 1 |
+| C5 `info`, `storages`; C6 missing path | pass | pass on a realme RMX3867 over MTP |
+| C7 to C17 (anything that writes) | pass | not run on a real phone |
+
+The contract in `contract_test.go` (parts of C5 to C9, C11 and C14 to C16) also passes over adb on an Android emulator.
+Right after boot `/sdcard` can refuse writes, so the adb test waits until a probe file goes through.
+It has not been run on tinydroid (the Windows laptop was offline). Over MTP only reading has run; screenshots are in PR #2. Levels and setup: [TESTING.md](TESTING.md).
