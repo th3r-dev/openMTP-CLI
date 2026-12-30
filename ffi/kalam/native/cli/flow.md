@@ -14,7 +14,12 @@ flowchart TD
   G -- info / storages / ls --> H[print]
   G -- pull / push --> I{sources valid, no duplicate names,\ntarget free or -f,\nno file over folder?}
   I -- no --> X
-  I -- yes --> J[transfer, print each file]
+  I -- yes, push --> J[transfer, print each file]
+  I -- yes, pull --> R{every phone name is a plain name?}
+  R -- no --> X
+  R -- yes --> S[download to a temp file] --> T{size matches?}
+  T -- no --> X
+  T -- yes --> V[rename into place]
   G -- mkdir --> K[create with parents]
   G -- rename --> L{not root, plain name, name free?}
   L -- no --> X
@@ -49,6 +54,8 @@ See "Where values come from" in [SRS.md](SRS.md).
 | C15 | `rm` file, folder without `-r`, with `-r` | ok / refused / ok |
 | C16 | `rm /`, `rm /a/..`, one good and one missing path | refused, nothing deleted |
 | C17 | delete or rename that silently does nothing | error, exit 1 |
+| C18 | `pull` of a folder holding a name like `../x` or `a/b` | refused, nothing written |
+| C19 | `pull -f` that ends short, or two names differing only in case | old file kept, error |
 
 ## Results
 

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"io"
 	"io/ioutil"
 	"os"
 	"path"
@@ -18,11 +19,13 @@ type fake struct {
 	data    map[uint32][]byte
 	next    uint32
 	ignores bool
+	short   bool
+	alias   map[uint32]string
 	sent    []string
 }
 
 func newFake(paths ...string) *fake {
-	f := &fake{files: map[string]bool{}, ids: map[string]uint32{}, data: map[uint32][]byte{}}
+	f := &fake{files: map[string]bool{}, ids: map[string]uint32{}, data: map[uint32][]byte{}, alias: map[uint32]string{}}
 	f.add("/", true)
 
 	for _, p := range paths {
@@ -70,7 +73,7 @@ func (f *fake) Stat(_ uint32, p string) (*entry, error) {
 		return nil, errNotFound
 	}
 
-	return &entry{id: f.ids[k], name: path.Base(k), path: k, isDir: f.files[k]}, nil
+	return &entry{id: f.ids[k], name: path.Base(k), path: k, size: int64(len(f.data[f.ids[k]])), isDir: f.files[k]}, nil
 }
 
 func (f *fake) List(sid uint32, p string, recursive bool) ([]entry, error) {
@@ -89,6 +92,10 @@ func (f *fake) List(sid uint32, p string, recursive bool) ([]entry, error) {
 
 	for _, k := range keys {
 		e, _ := f.Stat(sid, k)
+		if name, ok := f.alias[e.id]; ok {
+			e.name = name
+		}
+
 		result = append(result, *e)
 	}
 
@@ -157,18 +164,15 @@ func (f *fake) Push(_ uint32, sources []string, dest string, progress func(strin
 	return int64(len(sources)), nil
 }
 
-func (f *fake) Pull(_ uint32, sources []string, dest string, _ func(string)) (int64, error) {
-	for _, s := range sources {
-		f.sent = append(f.sent, s)
-
-		if k, _ := f.lookup(s); !f.files[k] {
-			if err := ioutil.WriteFile(filepath.Join(dest, path.Base(s)), f.data[f.ids[k]], 0o644); err != nil {
-				return 0, err
-			}
-		}
+func (f *fake) Fetch(id uint32, out io.Writer) error {
+	data := f.data[id]
+	if f.short {
+		data = data[:len(data)/2]
 	}
 
-	return int64(len(sources)), nil
+	_, err := out.Write(data)
+
+	return err
 }
 
 func runFake(f *fake, argv ...string) (int, string) {
@@ -359,4 +363,51 @@ func TestSilentFailureC17(t *testing.T) {
 	f.ignores = true
 	expect(t, f, 1, "did not delete", "rm", "/a.txt")
 	expect(t, f, 1, "did not rename", "rename", "/a.txt", "b.txt")
+}
+
+func TestPullUnsafeNameC18(t *testing.T) {
+	for _, name := range []string{"../../DCIM../.zshrc", "..", ".", "", "a/b"} {
+		dir := t.TempDir()
+		dest := filepath.Join(dir, "dl")
+		victim := write(t, filepath.Join(dir, ".zshrc"))
+
+		if err := os.Mkdir(dest, 0o755); err != nil {
+			t.Fatal(err)
+		}
+
+		f := newFake("/DCIM/Camera/a.jpg", "/DCIM/Camera/sub/evil")
+		f.alias[f.ids["/DCIM/Camera/sub/evil"]] = name
+		f.data[f.ids["/DCIM/Camera/sub/evil"]] = []byte("owned")
+
+		expect(t, f, 1, "unsafe file name", "pull", "-f", "/DCIM/Camera", dest)
+
+		if got, err := ioutil.ReadFile(victim); err != nil || string(got) != "x" {
+			t.Fatalf("%q overwrote a file outside the folder: %q %v", name, got, err)
+		}
+
+		if left, _ := ioutil.ReadDir(dest); len(left) != 0 {
+			t.Fatal("something was copied", left)
+		}
+	}
+}
+
+func TestPullKeepsOldFileC19(t *testing.T) {
+	dir := t.TempDir()
+	old := write(t, filepath.Join(dir, "a.bin"))
+
+	f := newFake("/a.bin", "/Twins/Photo.jpg")
+	f.data[f.ids["/a.bin"]] = []byte("0123456789")
+	f.short = true
+	expect(t, f, 1, "got 5 of 10 bytes", "pull", "-f", "/a.bin", dir)
+
+	if got, _ := ioutil.ReadFile(old); string(got) != "x" {
+		t.Fatalf("a short download replaced the file: %q", got)
+	}
+
+	if left, _ := ioutil.ReadDir(dir); len(left) != 1 {
+		t.Fatal("temp file left behind", left)
+	}
+
+	f.add("/Twins/photo.jpg", false)
+	expect(t, f, 1, "both named", "pull", "/Twins", dir)
 }

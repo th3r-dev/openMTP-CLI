@@ -8,11 +8,12 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 const root = "/"
 
-var skippedByLibrary = map[string]bool{".DS_Store": true, "[-----DS_Store.mtp.test----].txt": true}
+var neverCopied = map[string]bool{".DS_Store": true, "[-----DS_Store.mtp.test----].txt": true}
 
 func phonePath(p string) string {
 	return path.Clean(root + p)
@@ -119,6 +120,49 @@ func claim(seen map[string]bool, name string) error {
 	return nil
 }
 
+type download struct {
+	entry         entry
+	remote, local string
+}
+
+func plainName(name string) bool {
+	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, "/\x00")
+}
+
+func (s *session) plan(e entry, remote, local string, plan []download) ([]download, error) {
+	plan = append(plan, download{e, remote, local})
+	if !e.isDir {
+		return plan, nil
+	}
+
+	children, err := s.phone.List(s.sid, remote, false)
+	if err != nil {
+		return nil, err
+	}
+
+	seen := map[string]bool{}
+
+	for _, child := range children {
+		if !plainName(child.name) {
+			return nil, fmt.Errorf("%s holds an unsafe file name %q, nothing was copied", remote, child.name)
+		}
+
+		if neverCopied[child.name] {
+			continue
+		}
+
+		if err := claim(seen, child.name); err != nil {
+			return nil, fmt.Errorf("%s: %v", remote, err)
+		}
+
+		if plan, err = s.plan(child, path.Join(remote, child.name), filepath.Join(local, child.name), plan); err != nil {
+			return nil, err
+		}
+	}
+
+	return plan, nil
+}
+
 func runPull(s *session) error {
 	last := len(s.args) - 1
 
@@ -131,7 +175,7 @@ func runPull(s *session) error {
 		return fmt.Errorf("%s is not a folder on the Mac", dest)
 	}
 
-	var sources, folders []string
+	var plan []download
 	seen := map[string]bool{}
 
 	for _, arg := range s.args[:last] {
@@ -155,20 +199,77 @@ func runPull(s *session) error {
 			return fmt.Errorf("%s already exists, use -f to overwrite", target)
 		}
 
-		sources = append(sources, source)
-
-		if e.isDir {
-			folders = append(folders, target)
-		}
-	}
-
-	for _, folder := range folders {
-		if err := os.MkdirAll(folder, 0o755); err != nil {
+		if plan, err = s.plan(*e, source, target, plan); err != nil {
 			return err
 		}
 	}
 
-	return s.report(s.phone.Pull(s.sid, sources, dest, s.progress))
+	for _, d := range plan {
+		info, err := os.Lstat(d.local)
+		if err == nil && info.IsDir() != d.entry.isDir {
+			return fmt.Errorf("%s is a folder on one side and not on the other", d.local)
+		}
+	}
+
+	var files int64
+
+	for _, d := range plan {
+		if d.entry.isDir {
+			if err := os.MkdirAll(d.local, 0o755); err != nil {
+				return err
+			}
+
+			continue
+		}
+
+		s.progress(d.remote)
+
+		if err := s.fetch(d); err != nil {
+			return fmt.Errorf("%s: %v", d.remote, err)
+		}
+
+		files++
+	}
+
+	return s.report(files, nil)
+}
+
+func (s *session) fetch(d download) (err error) {
+	part, err := ioutil.TempFile(filepath.Dir(d.local), ".omtp-*")
+	if err != nil {
+		return err
+	}
+
+	defer func() {
+		part.Close()
+
+		if err != nil {
+			os.Remove(part.Name())
+		}
+	}()
+
+	if err = s.phone.Fetch(d.entry.id, part); err != nil {
+		return err
+	}
+
+	info, err := part.Stat()
+	if err != nil {
+		return err
+	}
+
+	if info.Size() != d.entry.size {
+		return fmt.Errorf("got %d of %d bytes", info.Size(), d.entry.size)
+	}
+
+	if err = part.Chmod(0o644); err != nil {
+		return err
+	}
+
+	if err = os.Chtimes(part.Name(), time.Now(), d.entry.modified); err != nil {
+		return err
+	}
+
+	return os.Rename(part.Name(), d.local)
 }
 
 func (s *session) progress(name string) {
@@ -214,7 +315,7 @@ func runPush(s *session) error {
 		switch {
 		case info.Mode()&os.ModeSymlink != 0:
 			return fmt.Errorf("%s is a symlink, give the real path", arg)
-		case skippedByLibrary[name]:
+		case neverCopied[name]:
 			return fmt.Errorf("%s is never copied to phones", name)
 		case source == string(filepath.Separator):
 			return errors.New("cannot push the whole Mac disk")
@@ -258,7 +359,7 @@ func (s *session) checkTarget(source string, info os.FileInfo, target string) er
 	}
 
 	for _, child := range children {
-		if child.Mode()&os.ModeSymlink != 0 || skippedByLibrary[child.Name()] {
+		if child.Mode()&os.ModeSymlink != 0 || neverCopied[child.Name()] {
 			continue
 		}
 
@@ -281,7 +382,7 @@ func runRename(s *session) error {
 		return errors.New("cannot rename the storage root")
 	}
 
-	if name == "" || name == "." || name == ".." || strings.Contains(name, "/") {
+	if !plainName(name) {
 		return fmt.Errorf("%q is not a plain file name", name)
 	}
 
