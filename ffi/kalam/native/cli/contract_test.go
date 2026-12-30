@@ -34,6 +34,7 @@ func contract(t *testing.T, open func() (phone, error)) {
 		var buffer bytes.Buffer
 
 		code := run(argv, open, &buffer, &buffer)
+		t.Logf("$ openmtp-cli %s  (exit %d)\n%s", strings.Replace(strings.Join(argv, " "), dir, "<tmp>", -1), code, strings.Replace(buffer.String(), dir, "<tmp>", -1))
 		if code != want || !strings.Contains(buffer.String(), text) {
 			t.Fatalf("%v: exit %d, want %d with %q, got %q", argv, code, want, text, buffer.String())
 		}

@@ -59,4 +59,5 @@ See "Where values come from" in [SRS.md](SRS.md).
 | C4 to C17 | pass | not run: `ptpcamerad` holds the phone |
 
 The contract in `contract_test.go` (parts of C5 to C9, C11 and C14 to C16) also passes over adb on an Android emulator.
-It has not been run on tinydroid or over MTP. Levels and setup: [TESTING.md](TESTING.md).
+Right after boot `/sdcard` can refuse writes, so the adb test waits until a probe file goes through.
+It has not been run on tinydroid (the Windows laptop was offline) or over MTP. Levels and setup: [TESTING.md](TESTING.md).

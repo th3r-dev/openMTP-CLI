@@ -2,13 +2,20 @@ package main
 
 import (
 	"fmt"
+	"io/ioutil"
 	"os"
 	"os/exec"
 	"path"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+)
+
+const (
+	storageWait  = 90 * time.Second
+	storageRetry = 2 * time.Second
 )
 
 type adbPhone struct {
@@ -155,5 +162,34 @@ func TestContractADB(t *testing.T) {
 		}
 	}()
 
+	a.awaitStorage(t)
 	contract(t, func() (phone, error) { return a, nil })
+}
+
+func (a *adbPhone) awaitStorage(t *testing.T) {
+	t.Helper()
+
+	probe := filepath.Join(t.TempDir(), "probe")
+	if err := ioutil.WriteFile(probe, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	for attempt, deadline := 1, time.Now().Add(storageWait); ; attempt++ {
+		_, err := a.adb("push", probe, a.base+"/probe")
+		if err == nil {
+			t.Logf("storage writable after %d attempt(s)", attempt)
+
+			break
+		}
+
+		if time.Now().After(deadline) {
+			t.Fatal(err)
+		}
+
+		time.Sleep(storageRetry)
+	}
+
+	if err := a.done("rm " + quote(a.base+"/probe")); err != nil {
+		t.Fatal(err)
+	}
 }
