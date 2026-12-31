@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -52,10 +53,24 @@ func executablePath(pid string) string {
 	return strings.TrimSpace(string(out))
 }
 
-func currentHolder() string {
+func usbRegistry() string {
 	out, _ := exec.Command("ioreg", "-r", "-c", "IOUSBHostDevice", "-l", "-w0").Output()
 
-	return appHolder(string(out), executablePath)
+	return string(out)
+}
+
+func currentHolder() string {
+	return appHolder(usbRegistry(), executablePath)
+}
+
+func cameraHoldsPhone() bool {
+	for _, pid := range usbOwners(usbRegistry()) {
+		if filepath.Base(executablePath(pid)) == cameraService {
+			return true
+		}
+	}
+
+	return false
 }
 
 func isOwnFile(path, home string) bool {

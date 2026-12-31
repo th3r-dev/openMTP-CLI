@@ -47,6 +47,7 @@ func init() {
 		{"storages", "storages", "Show free space on each storage", 0, 0, "", runStorages},
 		{"ls", "ls [-r] [phone-path]", "List a folder on the phone", 0, 1, "r", runList},
 		{"analyze", "analyze [--cached] [phone-path]", "Chart what fills the phone", 0, 1, "c", runAnalyze},
+		{"open", "open <phone-path>", "Preview a phone file on the Mac", 1, 1, "", runOpen},
 		{"pull", "pull [-f] <phone-path>... <mac-folder>", "Copy to the Mac", 2, unlimited, "f", runPull},
 		{"push", "push [-f] <mac-path>... <phone-folder>", "Copy to the phone", 2, unlimited, "f", runPush},
 		{"mkdir", "mkdir <phone-path>", "Make a folder", 1, 1, "", runMkdir},
