@@ -71,6 +71,11 @@ See "Where values come from" in [SRS.md](SRS.md).
 | C24 | OpenMTP has a file of yours open | seen as copying |
 | C25 | OpenMTP holds the phone: idle / copying / will not quit | quit and open / left running / exit 1, phone untouched |
 | C23 | `-v`, `--version`, `version` | omtp version and installed OpenMTP version or `not installed`, phone not opened |
+| C26 | `analyze` report | storage, type, folder, year, largest, could free up, duplicates; 80 columns |
+| C27 | `analyze` of a folder, or an empty phone | no apps-and-system line / `No files found` |
+| C28 | `analyze`, `analyze /nope`, two paths | report / not on the phone / usage |
+| C29 | bulk reply: names, 64-bit sizes, broken data, orphan and looping parents | decoded / refused / left out |
+| C30 | `analyze --cached` before and after a scan, a folder, a missing one | message / report without opening the phone |
 
 ## Results
 

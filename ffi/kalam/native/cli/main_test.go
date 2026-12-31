@@ -597,3 +597,7 @@ func TestVersionC23(t *testing.T) {
 		}
 	}
 }
+
+func (f *fake) Snapshot(sid uint32, _ func(string)) ([]entry, error) {
+	return f.List(sid, root, true)
+}
