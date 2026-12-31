@@ -20,7 +20,7 @@ cd ffi/kalam/native
 go build -o ~/.local/bin/omtp ./cli
 ```
 
-On the phone: unlock it and choose **File transfer**. Quit OpenMTP first, because only one program can use the phone at a time; while it holds the phone, `omtp` says so and touches nothing. USB debugging is not needed.
+On the phone: unlock it and choose **File transfer**. Only one program can use the phone at a time, so if OpenMTP holds it, `omtp` closes OpenMTP first. It leaves the app running while it is copying files. USB debugging is not needed.
 
 No setup is needed. If macOS's camera service `ptpcamerad` is holding the phone, `omtp` restarts it, pauses it while the command runs, and resumes it when it exits, even if `omtp` is killed. Image Capture and Photos cannot see devices during that time. Android emulators cannot be used, because they have no USB MTP.
 

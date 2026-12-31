@@ -28,6 +28,7 @@ so Android files can be managed without the GUI and without USB debugging?
 - FR-9 shall work without manual steps when macOS's `ptpcamerad` holds the phone, and resume it afterwards.
 - FR-10 shall show a banner and coloured help for `omtp` and `-h`, plain when piped or with `NO_COLOR`.
 - FR-11 shall print its own version and the installed OpenMTP app's version for `-v`, `--version` and `version`, without opening the phone. Assumption: "OpenMTP version" means the installed app, read from its `Info.plist`; the omtp number comes from the build (`dev` when built by hand).
+- FR-12 when OpenMTP holds the phone, shall quit it and continue, so the user never has to; while it is copying (it has a file of the user's open), shall leave it running and say so. Assumption: the user prefers closing the app to being asked to close it.
 
 ## 5. Non-functional
 No new Go dependency. No change to the Kalam build or the Electron app.

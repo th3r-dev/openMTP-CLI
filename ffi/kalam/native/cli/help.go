@@ -63,6 +63,7 @@ func help(w io.Writer, c palette) {
 	fmt.Fprintln(w, "  Phone paths start at the storage root: /DCIM, not /sdcard/DCIM.")
 	fmt.Fprintf(w, "  %sWarning:%s rm has no undo, and push -f removes the old file first.\n", c.warn, c.reset)
 	fmt.Fprintln(w, "  If macOS's camera service holds the phone, omtp pauses it until it is done.")
+	fmt.Fprintln(w, "  If OpenMTP holds the phone, omtp closes it first, unless it is copying.")
 }
 
 func misuse(w io.Writer, cmd command) {

@@ -9,7 +9,9 @@ flowchart TD
   B -- yes --> C{flags and argument count valid?}
   C -- no --> U
   C -- yes --> A1{an OpenMTP holds the phone?}
-  A1 -- yes --> A2[say so, touch nothing, exit 1]
+  A1 -- yes --> A3{is it copying?}
+  A3 -- yes --> A2[say so, leave it running, exit 1]
+  A3 -- no --> A4[quit OpenMTP, say so] --> D
   A1 -- no --> D{phone opens?}
   D -- no, a phone is plugged in --> Y[restart and pause ptpcamerad] --> Z{opens now?}
   Z -- yes --> F
@@ -65,7 +67,9 @@ See "Where values come from" in [SRS.md](SRS.md).
 | C19 | `pull -f` that ends short, or two names differing only in case | old file kept, error |
 | C20 | `omtp`, `-h`, `--help`, `help`, `rm -h` | banner and help, exit 0, no colour codes when piped |
 | C21 | phone held by ptpcamerad, no phone, still busy | paused and opened / left alone / resumed |
-| C22 | OpenMTP holds the phone | message, exit 1, no open, no reset, ptpcamerad left alone |
+| C22 | who holds the phone | the OpenMTP process, or none |
+| C24 | OpenMTP has a file of yours open | seen as copying |
+| C25 | OpenMTP holds the phone: idle / copying / will not quit | quit and open / left running / exit 1, phone untouched |
 | C23 | `-v`, `--version`, `version` | omtp version and installed OpenMTP version or `not installed`, phone not opened |
 
 ## Results

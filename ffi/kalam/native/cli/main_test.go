@@ -497,33 +497,70 @@ func TestHeldByOpenMTPC22(t *testing.T) {
 	}
 	pathOf := func(pid string) string { return paths[pid] }
 
-	if !heldByApp(registry, pathOf) {
-		t.Fatal("OpenMTP not seen")
+	if got := appHolder(registry, pathOf); got != "29171" {
+		t.Fatal("OpenMTP not seen", got)
 	}
 
-	paths["29171"] = "/opt/homebrew/Cellar/omtp/0.1.2/bin/omtp"
+	paths["29171"] = "/opt/homebrew/Cellar/omtp/0.1.3/bin/omtp"
 
-	if heldByApp(registry, pathOf) || heldByApp("", pathOf) {
+	if appHolder(registry, pathOf) != "" || appHolder("", pathOf) != "" {
 		t.Fatal("seen where there is none")
 	}
+}
 
-	opened, freed := 0, 0
-	open := unlessHeld(func() (phone, error) {
-		opened++
+func TestCopyingC24(t *testing.T) {
+	const home = "/Users/someone"
+	idle := "p1\nfcwd\ntDIR\nn/\nftxt\ntREG\nn/opt/lib.dylib\nf3\ntREG\nn/Applications/OpenMTP.app/Contents/Resources/app.asar\n" +
+		"f4\ntREG\nn" + home + "/Library/Application Support/OpenMTP/log\nf5\ntCHR\nn/dev/null\n"
 
-		return newFake(), nil
-	}, func() bool { return true })
-	free := func() (func(), bool) {
-		freed++
-
-		return func() {}, true
+	if hasUserFiles(idle, home) {
+		t.Fatal("idle app seen as copying")
 	}
 
-	var out bytes.Buffer
+	for _, path := range []string{home + "/Downloads/film.mp4", "/Volumes/disk/photo.jpg"} {
+		if !hasUserFiles(idle+"f9\ntREG\nn"+path+"\n", home) {
+			t.Fatal("copy not seen", path)
+		}
+	}
+}
 
-	code := run([]string{"info"}, func() (phone, error) { return connect(open, free) }, &out, &out)
-	if code != 1 || opened != 0 || freed != 0 || !strings.Contains(out.String(), "Quit it") || strings.Contains(out.String(), "Plug it in") {
-		t.Fatal(code, opened, freed, out.String())
+func TestTakeOverC25(t *testing.T) {
+	cases := []struct {
+		name           string
+		holder         string
+		copying, quits bool
+		quit, opened   int
+		message        string
+	}{
+		{"nobody holds it", "", false, true, 0, 1, ""},
+		{"app is idle", "7", false, true, 1, 1, ""},
+		{"app is copying", "7", true, true, 0, 0, "when the copy is done"},
+		{"app will not quit", "7", false, false, 1, 0, "did not quit"},
+	}
+
+	for _, c := range cases {
+		quit, opened, freed := 0, 0, 0
+		open := takeOver(func() (phone, error) {
+			opened++
+
+			return newFake(), nil
+		}, func() string { return c.holder }, func(string) bool { return c.copying }, func() bool {
+			quit++
+
+			return c.quits
+		})
+		free := func() (func(), bool) {
+			freed++
+
+			return func() {}, true
+		}
+
+		var out bytes.Buffer
+
+		code := run([]string{"info"}, func() (phone, error) { return connect(open, free) }, &out, &out)
+		if quit != c.quit || opened != c.opened || freed != 0 || (code == 0) != (c.message == "") || !strings.Contains(out.String(), c.message) || strings.Contains(out.String(), "Plug it in") {
+			t.Fatal(c.name, code, quit, opened, freed, out.String())
+		}
 	}
 }
 
