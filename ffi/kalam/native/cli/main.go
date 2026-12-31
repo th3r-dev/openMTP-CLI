@@ -16,6 +16,7 @@ type options struct {
 	force     bool
 	recursive bool
 	version   bool
+	cached    bool
 }
 
 type session struct {
@@ -45,6 +46,7 @@ func init() {
 		{"info", "info", "Show the connected phone", 0, 0, "", runInfo},
 		{"storages", "storages", "Show free space on each storage", 0, 0, "", runStorages},
 		{"ls", "ls [-r] [phone-path]", "List a folder on the phone", 0, 1, "r", runList},
+		{"analyze", "analyze [--cached] [phone-path]", "Chart what fills the phone", 0, 1, "c", runAnalyze},
 		{"pull", "pull [-f] <phone-path>... <mac-folder>", "Copy to the Mac", 2, unlimited, "f", runPull},
 		{"push", "push [-f] <mac-path>... <phone-folder>", "Copy to the phone", 2, unlimited, "f", runPush},
 		{"mkdir", "mkdir <phone-path>", "Make a folder", 1, 1, "", runMkdir},
@@ -96,6 +98,10 @@ func parse(argv []string) (command, options, []string, error) {
 			set.BoolVar(&opts.recursive, "r", false, "")
 		}
 
+		if strings.Contains(c.flags, "c") {
+			set.BoolVar(&opts.cached, "cached", false, "")
+		}
+
 		var args []string
 
 		for rest := global.Args()[1:]; ; rest = set.Args()[1:] {
@@ -142,6 +148,10 @@ func run(argv []string, open opener, out, errs io.Writer) int {
 		printVersion(out)
 
 		return 0
+	}
+
+	if opts.cached {
+		return showSaved(opts.storage, args, out, errs)
 	}
 
 	p, err := open()

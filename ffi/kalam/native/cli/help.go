@@ -14,7 +14,8 @@ const banner = `   ___  __  __ _____ ____
   \___/|_|  |_| |_| |_|
 `
 
-const examples = `omtp ls /DCIM/Camera
+const examples = `omtp analyze
+omtp ls /DCIM/Camera
 omtp pull /DCIM/Camera ~/Downloads
 omtp push report.pdf /Download
 omtp rename /Download/report.pdf final.pdf`
@@ -24,17 +25,22 @@ type palette struct{ title, heading, command, dim, warn, reset string }
 var ansi = palette{"\033[1;36m", "\033[1m", "\033[32m", "\033[2m", "\033[33m", "\033[0m"}
 
 func colors(w io.Writer) palette {
-	file, ok := w.(*os.File)
-	if !ok || os.Getenv("NO_COLOR") != "" || os.Getenv("TERM") == "dumb" {
-		return palette{}
-	}
-
-	info, err := file.Stat()
-	if err != nil || info.Mode()&os.ModeCharDevice == 0 {
+	if !isTerminal(w) || os.Getenv("NO_COLOR") != "" {
 		return palette{}
 	}
 
 	return ansi
+}
+
+func isTerminal(w io.Writer) bool {
+	file, ok := w.(*os.File)
+	if !ok || os.Getenv("TERM") == "dumb" {
+		return false
+	}
+
+	info, err := file.Stat()
+
+	return err == nil && info.Mode()&os.ModeCharDevice != 0
 }
 
 func help(w io.Writer, c palette) {

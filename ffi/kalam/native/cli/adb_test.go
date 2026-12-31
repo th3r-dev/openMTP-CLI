@@ -204,3 +204,7 @@ func (a *adbPhone) awaitStorage(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func (a *adbPhone) Snapshot(sid uint32, _ func(string)) ([]entry, error) {
+	return a.List(sid, root, true)
+}

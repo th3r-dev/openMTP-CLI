@@ -29,6 +29,8 @@ so Android files can be managed without the GUI and without USB debugging?
 - FR-10 shall show a banner and coloured help for `omtp` and `-h`, plain when piped or with `NO_COLOR`.
 - FR-11 shall print its own version and the installed OpenMTP app's version for `-v`, `--version` and `version`, without opening the phone. Assumption: "OpenMTP version" means the installed app, read from its `Info.plist`; the omtp number comes from the build (`dev` when built by hand).
 - FR-12 when OpenMTP holds the phone, shall quit it and continue, so the user never has to; while it is copying (it has a file of the user's open), shall leave it running and say so. Assumption: the user prefers closing the app to being asked to close it.
+- FR-13 `analyze [phone-path]` shall report, without changing anything: storage use, size by file type, folder and year, the largest files, space that could be freed with how to free it, and possible duplicates, as terminal charts.
+- FR-14 `analyze` shall use a fixed number of MTP requests whatever the number of files (`GetObjectPropList`), fall back to one item at a time when that fails, and show the last scan without the phone with `--cached`. Assumption: a terminal report is enough; no HTML or CSV export.
 
 ## 5. Non-functional
 No new Go dependency. No change to the Kalam build or the Electron app.
