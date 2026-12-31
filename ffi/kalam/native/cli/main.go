@@ -133,7 +133,11 @@ func run(argv []string, open opener, out, errs io.Writer) int {
 
 	p, err := open()
 	if err != nil {
-		fmt.Fprintf(errs, "omtp: cannot open the phone: %v\nPlug it in, unlock it and choose File transfer. Quit OpenMTP if it is open.\n", err)
+		if errors.Is(err, errHeldByApp) {
+			fmt.Fprintf(errs, "omtp: %v.\n", err)
+		} else {
+			fmt.Fprintf(errs, "omtp: cannot open the phone: %v\nPlug it in, unlock it and choose File transfer. Quit OpenMTP if it is open.\n", err)
+		}
 
 		return 1
 	}

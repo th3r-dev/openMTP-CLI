@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"strconv"
@@ -35,7 +36,7 @@ func connect(open opener, free func() (func(), bool)) (phone, error) {
 	p, err := open()
 
 	for try := 0; err != nil && try < connectTries; try++ {
-		if strings.Contains(err.Error(), noDevice) {
+		if errors.Is(err, errHeldByApp) || strings.Contains(err.Error(), noDevice) {
 			break
 		}
 
