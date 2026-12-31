@@ -15,6 +15,7 @@ type options struct {
 	storage   int
 	force     bool
 	recursive bool
+	version   bool
 }
 
 type session struct {
@@ -59,6 +60,8 @@ func parse(argv []string) (command, options, []string, error) {
 	global := flag.NewFlagSet("omtp", flag.ContinueOnError)
 	global.SetOutput(ioutil.Discard)
 	global.IntVar(&opts.storage, "storage", 1, "")
+	global.BoolVar(&opts.version, "v", false, "")
+	global.BoolVar(&opts.version, "version", false, "")
 
 	if err := global.Parse(argv); err != nil {
 		if err == flag.ErrHelp {
@@ -66,6 +69,10 @@ func parse(argv []string) (command, options, []string, error) {
 		}
 
 		return command{}, opts, nil, errUsage
+	}
+
+	if opts.version || global.Arg(0) == "version" {
+		return command{}, options{version: true}, nil, nil
 	}
 
 	if global.NArg() == 0 || global.Arg(0) == "help" {
@@ -129,6 +136,12 @@ func run(argv []string, open opener, out, errs io.Writer) int {
 		misuse(errs, c)
 
 		return 2
+	}
+
+	if opts.version {
+		printVersion(out)
+
+		return 0
 	}
 
 	p, err := open()
