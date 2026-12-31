@@ -7,7 +7,9 @@ flowchart TD
   B -- no --> U[one-line usage, exit 2]
   B -- yes --> C{flags and argument count valid?}
   C -- no --> U
-  C -- yes --> D{phone opens?}
+  C -- yes --> A1{an OpenMTP holds the phone?}
+  A1 -- yes --> A2[say so, touch nothing, exit 1]
+  A1 -- no --> D{phone opens?}
   D -- no, a phone is plugged in --> Y[restart and pause ptpcamerad] --> Z{opens now?}
   Z -- yes --> F
   Z -- no, after 3 tries --> E
@@ -62,6 +64,7 @@ See "Where values come from" in [SRS.md](SRS.md).
 | C19 | `pull -f` that ends short, or two names differing only in case | old file kept, error |
 | C20 | `omtp`, `-h`, `--help`, `help`, `rm -h` | banner and help, exit 0, no colour codes when piped |
 | C21 | phone held by ptpcamerad, no phone, still busy | paused and opened / left alone / resumed |
+| C22 | OpenMTP holds the phone | message, exit 1, no open, no reset, ptpcamerad left alone |
 
 ## Results
 

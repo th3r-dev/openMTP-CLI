@@ -487,3 +487,42 @@ func TestConnectC21(t *testing.T) {
 		}
 	}
 }
+
+func TestHeldByOpenMTPC22(t *testing.T) {
+	const registry = `  | |   "UsbExclusiveOwner" = "pid 29171, OpenMTP Helper ("
+  | |   "UsbExclusiveOwner" = "pid 746, ptpcamerad"`
+	paths := map[string]string{
+		"29171": "/Applications/OpenMTP.app/Contents/Frameworks/OpenMTP Helper (Renderer).app/Contents/MacOS/OpenMTP Helper (Renderer)",
+		"746":   "/usr/libexec/ptpcamerad",
+	}
+	pathOf := func(pid string) string { return paths[pid] }
+
+	if !heldByApp(registry, pathOf) {
+		t.Fatal("OpenMTP not seen")
+	}
+
+	paths["29171"] = "/opt/homebrew/Cellar/omtp/0.1.2/bin/omtp"
+
+	if heldByApp(registry, pathOf) || heldByApp("", pathOf) {
+		t.Fatal("seen where there is none")
+	}
+
+	opened, freed := 0, 0
+	open := unlessHeld(func() (phone, error) {
+		opened++
+
+		return newFake(), nil
+	}, func() bool { return true })
+	free := func() (func(), bool) {
+		freed++
+
+		return func() {}, true
+	}
+
+	var out bytes.Buffer
+
+	code := run([]string{"info"}, func() (phone, error) { return connect(open, free) }, &out, &out)
+	if code != 1 || opened != 0 || freed != 0 || !strings.Contains(out.String(), "Quit it") || strings.Contains(out.String(), "Plug it in") {
+		t.Fatal(code, opened, freed, out.String())
+	}
+}

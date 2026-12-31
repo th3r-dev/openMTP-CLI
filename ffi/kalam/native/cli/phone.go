@@ -43,7 +43,7 @@ var errNotFound = errors.New("not found")
 type mtpPhone struct{ dev *mtp.Device }
 
 func openPhone() (phone, error) {
-	return connect(openMTP, pauseCameraService)
+	return connect(unlessHeld(openMTP, appHoldsPhone), pauseCameraService)
 }
 
 func openMTP() (phone, error) {
