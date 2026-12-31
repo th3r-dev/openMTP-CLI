@@ -25,12 +25,13 @@ so Android files can be managed without the GUI and without USB debugging?
 - FR-6 shall delete files, need `-r` for folders, and never delete the storage root.
 - FR-7 shall exit non-zero with a readable message on any failure.
 - FR-8 adding one more command shall need one new row in the command table.
-- FR-9 shall work without manual steps when macOS's `ptpcamerad` holds the phone, and resume it afterwards.
+- FR-9 shall work without manual steps when macOS's `ptpcamerad` holds the phone: pause it, and resume it 5 minutes after the last command, so the commands in between connect in under a second.
 - FR-10 shall show a banner and coloured help for `omtp` and `-h`, plain when piped or with `NO_COLOR`.
 - FR-11 shall print its own version and the installed OpenMTP app's version for `-v`, `--version` and `version`, without opening the phone. Assumption: "OpenMTP version" means the installed app, read from its `Info.plist`; the omtp number comes from the build (`dev` when built by hand).
 - FR-12 when OpenMTP holds the phone, shall quit it and continue, so the user never has to; while it is copying (it has a file of the user's open), shall leave it running and say so. Assumption: the user prefers closing the app to being asked to close it.
 - FR-13 `analyze [phone-path]` shall report, without changing anything: storage use, size by file type, folder and year, the largest files, space that could be freed with how to free it, and possible duplicates, as terminal charts.
 - FR-14 `analyze` shall use a fixed number of MTP requests whatever the number of files (`GetObjectPropList`), fall back to one item at a time when that fails, and show the last scan without the phone with `--cached`. Assumption: a terminal report is enough; no HTML or CSV export.
+- FR-15 `open <phone-path>` shall copy a photo, video, audio file or document to a temporary folder and open it on the Mac; it shall refuse other types. Assumption: opening in the default app is the preview the user wants.
 
 ## 5. Non-functional
 No new Go dependency. No change to the Kalam build or the Electron app.

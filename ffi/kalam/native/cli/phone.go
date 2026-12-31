@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"time"
 
 	"github.com/ganeshrvel/go-mtpfs/mtp"
@@ -43,8 +44,22 @@ var errNotFound = errors.New("not found")
 
 type mtpPhone struct{ dev *mtp.Device }
 
+const slowConnect = 4 * time.Second
+
 func openPhone() (phone, error) {
-	return connect(takeOver(openMTP, currentHolder, appCopying, quitApp), pauseCameraService)
+	waiting := time.AfterFunc(slowConnect, func() {
+		fmt.Fprintln(os.Stderr, "omtp: waiting for the phone to answer, this can take up to a minute.")
+	})
+	defer waiting.Stop()
+
+	p, err := connect(takeOver(openMTP, currentHolder, appCopying, quitApp), pauseCameraService, cameraHoldsPhone)
+	if err != nil {
+		return nil, err
+	}
+
+	markUsed()
+
+	return used{p}, nil
 }
 
 func openMTP() (phone, error) {

@@ -6,11 +6,15 @@ import (
 	"io"
 	"io/ioutil"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 )
 
 type fake struct {
@@ -443,18 +447,19 @@ func TestHelpC20(t *testing.T) {
 
 func TestConnectC21(t *testing.T) {
 	cases := []struct {
-		name                     string
-		failures                 int
-		message                  string
-		service                  bool
-		freed, released, onClose int
-		opens                    bool
+		name                    string
+		failures                int
+		message                 string
+		holds                   bool
+		opened, freed, released int
+		connected               bool
 	}{
-		{"free at once", 0, "", true, 0, 0, 0, true},
-		{"held by the camera service", 1, "busy", true, 1, 0, 1, true},
-		{"no phone plugged in", 9, "no MTP devices found", true, 0, 0, 0, false},
-		{"no camera service", 9, "busy", false, 1, 0, 0, false},
-		{"still busy", 9, "busy", true, connectTries, connectTries, 0, false},
+		{"free at once", 0, "", false, 1, 0, 0, true},
+		{"camera service holds it", 0, "", true, 1, 1, 0, true},
+		{"busy once", 1, "busy", false, 2, 0, 0, true},
+		{"busy once, camera service there", 1, "busy", true, 2, 2, 0, true},
+		{"no phone plugged in", 9, "no MTP devices found", false, 1, 0, 0, false},
+		{"still busy", 9, "busy", true, 1 + connectTries, 1 + connectTries, 1 + connectTries, false},
 	}
 
 	for _, c := range cases {
@@ -470,20 +475,16 @@ func TestConnectC21(t *testing.T) {
 		free := func() (func(), bool) {
 			freed++
 
-			return func() { released++ }, c.service
+			return func() { released++ }, true
 		}
 
-		p, err := connect(open, free)
-		if (err == nil) != c.opens || freed != c.freed || released != c.released {
-			t.Fatal(c.name, err, freed, released)
-		}
-
+		p, err := connect(open, free, func() bool { return c.holds })
 		if err == nil {
 			p.Close()
+		}
 
-			if released != c.onClose {
-				t.Fatal(c.name, "released", released)
-			}
+		if (err == nil) != c.connected || opened != c.opened || freed != c.freed || released != c.released {
+			t.Fatal(c.name, err, opened, freed, released)
 		}
 	}
 }
@@ -557,7 +558,7 @@ func TestTakeOverC25(t *testing.T) {
 
 		var out bytes.Buffer
 
-		code := run([]string{"info"}, func() (phone, error) { return connect(open, free) }, &out, &out)
+		code := run([]string{"info"}, func() (phone, error) { return connect(open, free, func() bool { return false }) }, &out, &out)
 		if quit != c.quit || opened != c.opened || freed != 0 || (code == 0) != (c.message == "") || !strings.Contains(out.String(), c.message) || strings.Contains(out.String(), "Plug it in") {
 			t.Fatal(c.name, code, quit, opened, freed, out.String())
 		}
@@ -600,4 +601,84 @@ func TestVersionC23(t *testing.T) {
 
 func (f *fake) Snapshot(sid uint32, _ func(string)) ([]entry, error) {
 	return f.List(sid, root, true)
+}
+
+func TestOpenC31(t *testing.T) {
+	var shown []byte
+
+	original := preview
+	preview = func(file string) error {
+		data, err := ioutil.ReadFile(file)
+		shown = data
+
+		return err
+	}
+
+	defer func() { preview = original }()
+
+	f := newFake("/Pictures/a b.png", "/Download/run.command", "/Download/app.apk", "/DCIM/")
+	f.data[f.ids["/Pictures/a b.png"]] = []byte("pixels")
+
+	if code, out := runFake(f, "open", "/Pictures/a b.png"); code != 0 || string(shown) != "pixels" || !strings.Contains(out, "a b.png") {
+		t.Fatal(code, out, string(shown))
+	}
+
+	shown = nil
+
+	expect(t, f, 1, "only photos", "open", "/Download/run.command")
+	expect(t, f, 1, "only photos", "open", "/Download/app.apk")
+	expect(t, f, 1, "is a folder", "open", "/DCIM")
+	expect(t, f, 1, "not on the phone", "open", "/nope.png")
+	expect(t, f, 2, "usage", "open")
+
+	if shown != nil {
+		t.Fatal("opened something it should not")
+	}
+}
+
+func TestResumeWhenIdleC33(t *testing.T) {
+	marker := filepath.Join(t.TempDir(), "last-use")
+	if err := ioutil.WriteFile(marker, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	paused := exec.Command("sleep", "60")
+	if err := paused.Start(); err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() {
+		_ = paused.Process.Kill()
+		_ = paused.Wait()
+	}()
+
+	pid := paused.Process.Pid
+	stopped := func() bool {
+		out, _ := exec.Command("ps", "-o", "stat=", "-p", strconv.Itoa(pid)).Output()
+
+		return strings.HasPrefix(string(out), "T")
+	}
+
+	signal([]int{pid}, syscall.SIGSTOP)
+
+	const gone, idle = 99999999, 3
+
+	guard := watchdog(marker, gone, idle, []int{pid})
+	if err := guard.Start(); err != nil {
+		t.Fatal(err)
+	}
+
+	time.Sleep(time.Second)
+
+	if !stopped() {
+		t.Fatal("resumed while still in use")
+	}
+
+	if err := guard.Wait(); err != nil {
+		t.Fatal(err)
+	}
+
+	if stopped() {
+		t.Fatal("never resumed")
+	}
 }

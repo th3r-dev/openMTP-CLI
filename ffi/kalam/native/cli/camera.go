@@ -2,8 +2,10 @@ package main
 
 import (
 	"errors"
+	"io/ioutil"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -17,22 +19,40 @@ const (
 	respawnWait    = 3 * time.Second
 	respawnPoll    = 20 * time.Millisecond
 	releaseSettle  = time.Second
-	resumeWhenGone = `while kill -0 "$0" 2>/dev/null; do sleep 1; done; kill -CONT "$@"`
+	idleSeconds    = 300
+	resumeWhenIdle = `marker=$0 parent=$1 idle=$2; shift 2
+while kill -0 "$parent" 2>/dev/null || /usr/bin/pgrep -x omtp >/dev/null ||
+	[ $(($(/bin/date +%s) - $(/usr/bin/stat -f %m "$marker" 2>/dev/null || echo 0))) -lt "$idle" ]; do sleep 2; done
+kill -CONT "$@"`
 )
 
 type opener func() (phone, error)
 
-type held struct {
-	phone
-	release func()
+type used struct{ phone }
+
+func (u used) Close() {
+	u.phone.Close()
+	markUsed()
 }
 
-func (h held) Close() {
-	h.phone.Close()
-	h.release()
-}
+func marker() string { return filepath.Join(os.TempDir(), "omtp-last-use") }
 
-func connect(open opener, free func() (func(), bool)) (phone, error) {
+func markUsed() { _ = ioutil.WriteFile(marker(), nil, 0o600) }
+
+func connect(open opener, free func() (func(), bool), inTheWay func() bool) (phone, error) {
+	var releases []func()
+
+	pause := func() {
+		if !inTheWay() {
+			return
+		}
+
+		if release, ok := free(); ok {
+			releases = append(releases, release)
+		}
+	}
+
+	pause()
 	p, err := open()
 
 	for try := 0; err != nil && try < connectTries; try++ {
@@ -40,16 +60,14 @@ func connect(open opener, free func() (func(), bool)) (phone, error) {
 			break
 		}
 
-		release, ok := free()
-		if !ok {
-			break
-		}
+		pause()
+		p, err = open()
+	}
 
-		if p, err = open(); err == nil {
-			return held{p, release}, nil
+	if err != nil {
+		for _, release := range releases {
+			release()
 		}
-
-		release()
 	}
 
 	return p, err
@@ -74,15 +92,16 @@ func signal(pids []int, sig syscall.Signal) {
 	}
 }
 
-func resumeAfterExit(pids []int) {
-	args := []string{"-c", resumeWhenGone, strconv.Itoa(os.Getpid())}
+func watchdog(marker string, parent, idle int, pids []int) *exec.Cmd {
+	args := []string{"-c", resumeWhenIdle, marker, strconv.Itoa(parent), strconv.Itoa(idle)}
 	for _, pid := range pids {
 		args = append(args, strconv.Itoa(pid))
 	}
 
-	watchdog := exec.Command("/bin/sh", args...)
-	watchdog.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	_ = watchdog.Start()
+	command := exec.Command("/bin/sh", args...)
+	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+
+	return command
 }
 
 func pauseCameraService() (func(), bool) {
@@ -109,7 +128,8 @@ func pauseCameraService() (func(), bool) {
 		}
 
 		signal(fresh, syscall.SIGSTOP)
-		resumeAfterExit(fresh)
+		markUsed()
+		_ = watchdog(marker(), os.Getpid(), idleSeconds, fresh).Start()
 		time.Sleep(releaseSettle)
 
 		return func() { signal(fresh, syscall.SIGCONT) }, true

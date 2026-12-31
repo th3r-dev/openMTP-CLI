@@ -76,6 +76,8 @@ See "Where values come from" in [SRS.md](SRS.md).
 | C28 | `analyze`, `analyze /nope`, two paths | report / not on the phone / usage |
 | C29 | bulk reply: names, 64-bit sizes, broken data, orphan and looping parents | decoded / refused / left out |
 | C30 | `analyze --cached` before and after a scan, a folder, a missing one | message / report without opening the phone |
+| C31 | `open` a photo, a `.command` or `.apk`, a folder, a missing file | shown / refused / refused / not on the phone |
+| C33 | camera service paused, last command recent / long ago | stays paused / resumed |
 
 ## Results
 

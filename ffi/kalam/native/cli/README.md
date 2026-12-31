@@ -22,9 +22,11 @@ go build -o ~/.local/bin/omtp ./cli
 
 On the phone: unlock it and choose **File transfer**. Only one program can use the phone at a time, so if OpenMTP holds it, `omtp` closes OpenMTP first. It leaves the app running while it is copying files. USB debugging is not needed.
 
-No setup is needed. If macOS's camera service `ptpcamerad` is holding the phone, `omtp` restarts it, pauses it while the command runs, and resumes it when it exits, even if `omtp` is killed. Image Capture and Photos cannot see devices during that time. Android emulators cannot be used, because they have no USB MTP.
+No setup is needed. If macOS's camera service `ptpcamerad` is holding the phone, `omtp` restarts and pauses it, and resumes it 5 minutes after your last command (a small background shell does that, even if `omtp` is killed). Photos and Image Capture cannot see cameras or phones during that time. Resuming it right away would make it read the whole phone again, and the next command would wait about 20 seconds. The first command after a break can still take up to half a minute; `omtp` says it is waiting. Android emulators cannot be used, because they have no USB MTP.
 
 Run `omtp` or `omtp -h` for the help screen, and `omtp -v` for the `omtp` and OpenMTP app versions. Colour is off when the output is not a terminal or when `NO_COLOR` is set.
+
+`omtp open <phone-path>` copies a photo, video, audio file or document to a temporary folder and opens it in your Mac's usual app. Other file types are not opened, because some of them can run code.
 
 `omtp analyze [phone-path]` charts what fills the phone: storage use, size by file type, folder and year, the largest files, space you could free and possible duplicates. It only reads. It asks the phone for all files in bulk, so a phone with 89,000 items takes about a minute; a phone without that feature is read one item at a time, which takes several minutes. `omtp analyze --cached [phone-path]` shows the last scan at once, without the phone. The scan, with your file names, is kept in `~/Library/Caches/omtp`.
 

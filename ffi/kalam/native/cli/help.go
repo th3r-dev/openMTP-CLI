@@ -16,6 +16,7 @@ const banner = `   ___  __  __ _____ ____
 
 const examples = `omtp analyze
 omtp ls /DCIM/Camera
+omtp open /DCIM/Camera/photo.jpg
 omtp pull /DCIM/Camera ~/Downloads
 omtp push report.pdf /Download
 omtp rename /Download/report.pdf final.pdf`
@@ -68,7 +69,8 @@ func help(w io.Writer, c palette) {
 	fmt.Fprintf(w, "\n%sGood to know%s\n", c.heading, c.reset)
 	fmt.Fprintln(w, "  Phone paths start at the storage root: /DCIM, not /sdcard/DCIM.")
 	fmt.Fprintf(w, "  %sWarning:%s rm has no undo, and push -f removes the old file first.\n", c.warn, c.reset)
-	fmt.Fprintln(w, "  If macOS's camera service holds the phone, omtp pauses it until it is done.")
+	fmt.Fprintln(w, "  omtp pauses macOS's camera service and resumes it 5 minutes after your")
+	fmt.Fprintln(w, "  last command. Until then Photos and Image Capture do not see cameras.")
 	fmt.Fprintln(w, "  If OpenMTP holds the phone, omtp closes it first, unless it is copying.")
 }
 
