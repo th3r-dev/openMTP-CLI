@@ -12,11 +12,12 @@ class Omtp < Formula
 
   def install
     cd "ffi/kalam/native" do
-      system "go", "build", *std_go_args(ldflags: "-s -w"), "./cli"
+      system "go", "build", *std_go_args(ldflags: "-s -w -X main.version=#{version}"), "./cli"
     end
   end
 
   test do
     assert_match "omtp [--storage N] <command>", shell_output("#{bin}/omtp -h")
+    assert_match "omtp    #{version}", shell_output("#{bin}/omtp -v")
   end
 end

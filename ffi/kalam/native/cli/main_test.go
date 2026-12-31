@@ -526,3 +526,37 @@ func TestHeldByOpenMTPC22(t *testing.T) {
 		t.Fatal(code, opened, freed, out.String())
 	}
 }
+
+func TestVersionC23(t *testing.T) {
+	plist := filepath.Join(t.TempDir(), "Info.plist")
+	xml := `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>9.9.9</string></dict></plist>`
+
+	if err := ioutil.WriteFile(plist, []byte(xml), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	missing := plist + ".missing"
+
+	if got := appVersion([]string{missing, plist}); got != "9.9.9" {
+		t.Fatal(got)
+	}
+
+	if got := appVersion([]string{missing}); got != "not installed" {
+		t.Fatal(got)
+	}
+
+	for _, argv := range [][]string{{"-v"}, {"--version"}, {"version"}} {
+		var out bytes.Buffer
+
+		opened := 0
+		code := run(argv, func() (phone, error) {
+			opened++
+
+			return newFake(), nil
+		}, &out, &out)
+
+		if code != 0 || opened != 0 || !strings.HasPrefix(out.String(), "omtp    "+version+"\nOpenMTP ") {
+			t.Fatal(argv, code, opened, out.String())
+		}
+	}
+}

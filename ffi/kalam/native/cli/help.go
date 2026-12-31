@@ -40,7 +40,7 @@ func colors(w io.Writer) palette {
 func help(w io.Writer, c palette) {
 	fmt.Fprintf(w, "%s%s%s\n %sAndroid files from your Mac terminal, over USB%s\n\n", c.title, banner, c.reset, c.dim, c.reset)
 	fmt.Fprintf(w, "%sBefore you start%s\n  Plug in the phone, unlock it and choose %sFile transfer%s.\n\n", c.heading, c.reset, c.command, c.reset)
-	fmt.Fprintf(w, "%sUsage%s\n  omtp [--storage N] <command>\n\n%sCommands%s\n", c.heading, c.reset, c.heading, c.reset)
+	fmt.Fprintf(w, "%sUsage%s\n  omtp [--storage N] <command>\n  omtp -v, --version   Show the omtp and OpenMTP app versions\n\n%sCommands%s\n", c.heading, c.reset, c.heading, c.reset)
 
 	width := 0
 	for _, cmd := range commands {

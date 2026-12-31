@@ -4,6 +4,7 @@
 flowchart TD
   A[arguments] --> B{command in table?}
   B -- help --> W[banner and help, exit 0]
+  B -- version --> V[omtp and OpenMTP app versions, exit 0, phone untouched]
   B -- no --> U[one-line usage, exit 2]
   B -- yes --> C{flags and argument count valid?}
   C -- no --> U
@@ -65,6 +66,7 @@ See "Where values come from" in [SRS.md](SRS.md).
 | C20 | `omtp`, `-h`, `--help`, `help`, `rm -h` | banner and help, exit 0, no colour codes when piped |
 | C21 | phone held by ptpcamerad, no phone, still busy | paused and opened / left alone / resumed |
 | C22 | OpenMTP holds the phone | message, exit 1, no open, no reset, ptpcamerad left alone |
+| C23 | `-v`, `--version`, `version` | omtp version and installed OpenMTP version or `not installed`, phone not opened |
 
 ## Results
 
