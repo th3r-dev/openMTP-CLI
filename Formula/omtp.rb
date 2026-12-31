@@ -1,8 +1,8 @@
 class Omtp < Formula
   desc "Manage Android files over MTP from the terminal"
   homepage "https://github.com/th3r-dev/openMTP-CLI"
-  url "https://github.com/th3r-dev/openMTP-CLI/archive/refs/tags/omtp-v0.1.3.tar.gz"
-  sha256 "a2ad315842eac3c4d5a65d9ffca42f849c0a3b0ebaa2bd1863960f0538787e17"
+  url "https://github.com/th3r-dev/openMTP-CLI/archive/refs/tags/omtp-v0.1.4.tar.gz"
+  sha256 "543650a908ee9d0e491eadea2070d05a78a7b5ef739e4edf1afd27a33f63d1b8"
   license "MIT"
 
   depends_on "go" => :build
