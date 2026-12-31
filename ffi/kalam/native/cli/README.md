@@ -26,6 +26,8 @@ No setup is needed. If macOS's camera service `ptpcamerad` is holding the phone,
 
 Run `omtp` or `omtp -h` for the help screen, and `omtp -v` for the `omtp` and OpenMTP app versions. Colour is off when the output is not a terminal or when `NO_COLOR` is set.
 
+`omtp analyze [phone-path]` charts what fills the phone: storage use, size by file type, folder and year, the largest files, space you could free and possible duplicates. It only reads. It asks the phone for all files in bulk, so a phone with 89,000 items takes under a minute; a phone without that feature is read one item at a time, which takes several minutes. `omtp analyze --cached [phone-path]` shows the last scan at once, without the phone. The scan, with your file names, is kept in `~/Library/Caches/omtp`.
+
 ```sh
 omtp info
 omtp storages

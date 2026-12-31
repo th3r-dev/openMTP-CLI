@@ -30,6 +30,7 @@ type phone interface {
 	Storages() ([]storage, error)
 	Stat(sid uint32, path string) (*entry, error)
 	List(sid uint32, path string, recursive bool) ([]entry, error)
+	Snapshot(sid uint32, step func(string)) ([]entry, error)
 	Mkdir(sid uint32, path string) error
 	Delete(id uint32) error
 	Rename(sid uint32, path, name string) error
